@@ -7,6 +7,7 @@ use Laravel\Socialite\SocialiteServiceProvider;
 use Orchestra\Testbench\Concerns\WithWorkbench;
 use Orchestra\Testbench\TestCase as BaseTestCase;
 use SchenkeIo\LaravelAuthRouter\AuthRouterServiceProvider;
+use SocialiteProviders\Manager\ServiceProvider as SocialiteProvidersManagerServiceProvider;
 use Workbench\App\Providers\WorkbenchServiceProvider;
 
 use function Orchestra\Testbench\workbench_path;
@@ -28,6 +29,7 @@ class TestCase extends BaseTestCase
             WorkbenchServiceProvider::class,
             AuthRouterServiceProvider::class,
             SocialiteServiceProvider::class,
+            SocialiteProvidersManagerServiceProvider::class,
         ];
     }
 

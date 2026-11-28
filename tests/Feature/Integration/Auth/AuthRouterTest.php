@@ -3,7 +3,6 @@
 pest()->group('feature');
 
 use Illuminate\Support\Facades\Route;
-use Logto\Sdk\LogtoClient;
 use SchenkeIo\LaravelAuthRouter\Auth\SessionKey;
 use Workbench\App\Models\User;
 
@@ -58,16 +57,14 @@ it('redirects to logto logout if logto is in session', function () {
 
     session([SessionKey::PROVIDER => 'logto']);
 
-    $mockClient = Mockery::mock(LogtoClient::class);
-    $mockClient->shouldReceive('signOut')->andReturn('https://logto.example.com/logout');
-
-    app()->bind(LogtoClient::class, fn () => $mockClient);
-
     Route::authRouter(['logto'])->success('the-home-route')->error('error')->home('the-home-route');
 
     $response = $this->post(route('logout'));
+    parse_str((string) parse_url($response->headers->get('Location'), PHP_URL_QUERY), $query);
 
-    $response->assertRedirect('https://logto.example.com/logout');
+    expect(parse_url($response->headers->get('Location'), PHP_URL_PATH))->toBe('/oidc/session/end')
+        ->and($query['client_id'])->toBe('app_id')
+        ->and($query['post_logout_redirect_uri'])->toBe('http://localhost/the-home-path');
     $this->assertGuest();
 });
 

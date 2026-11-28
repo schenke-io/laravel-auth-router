@@ -33,11 +33,17 @@ WorkOS drivers require an `api_key`, `client_id`, and `client_secret`:
 ],
 
 'logto' => [
-    'endpoint' => env('LOGTO_ENDPOINT'),
-    'app_id' => env('LOGTO_APP_ID'),
-    'app_secret' => env('LOGTO_APP_SECRET'),
+    'base_url' => env('LOGTO_BASE_URL', env('LOGTO_ENDPOINT')),
+    'client_id' => env('LOGTO_CLIENT_ID', env('LOGTO_APP_ID')),
+    'client_secret' => env('LOGTO_CLIENT_SECRET', env('LOGTO_APP_SECRET')),
+    'prompt' => env('LOGTO_PROMPT'), // optional
+    'extra_params' => [], // optional additional authorization parameters
 ]
 ```
+
+Logto authentication uses the `socialiteproviders/logto` Socialite driver; the former `logto/sdk` package is no longer used. Existing configuration arrays using `endpoint`, `app_id`, and `app_secret` remain supported. The package adds the callback URL automatically and uses the `openid`, `profile`, and `email` scopes with state validation and PKCE by default.
+
+The provider obtains the user profile from Logto's `/oidc/me` endpoint using the access token. It does not validate an ID token. The package's authenticated `POST /logout` route redirects to `/oidc/session/end` with the configured client ID and the application's home URL as the post-logout redirect.
 
 ### Impersonation
 

@@ -61,6 +61,13 @@ abstract class SocialiteProvider extends BaseProvider
         if (count($scopes) > 0) {
             $driver->scopes($scopes);
         }
+        $parameters = $this->getAuthorizationParameters();
+        if ($parameters !== []) {
+            $driver->with($parameters);
+        }
+        if ($this->usesPKCE()) {
+            $driver->enablePKCE();
+        }
 
         if ($this->isStateless) {
             return $driver->stateless()->redirect();
@@ -104,6 +111,9 @@ abstract class SocialiteProvider extends BaseProvider
             }
 
             $driver->redirectUrl($this->getRedirectUrl($routerData));
+            if ($this->usesPKCE()) {
+                $driver->enablePKCE();
+            }
 
             if ($this->isStateless) {
                 $socialUser = $driver->stateless()->user();
@@ -131,6 +141,19 @@ abstract class SocialiteProvider extends BaseProvider
     protected function getScopes(): array
     {
         return [];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function getAuthorizationParameters(): array
+    {
+        return [];
+    }
+
+    protected function usesPKCE(): bool
+    {
+        return false;
     }
 
     protected function getSocialiteDriverName(): string

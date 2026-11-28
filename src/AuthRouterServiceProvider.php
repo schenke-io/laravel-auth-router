@@ -9,6 +9,7 @@ use SchenkeIo\LaravelAuthRouter\Auth\AuthRouterBuilder;
 use SchenkeIo\LaravelAuthRouter\Services\AppleTokenGenerator;
 use SocialiteProviders\Apple;
 use SocialiteProviders\LinkedIn;
+use SocialiteProviders\Logto;
 use SocialiteProviders\Manager\Helpers\ConfigRetriever;
 use SocialiteProviders\Manager\SocialiteWasCalled;
 use SocialiteProviders\Microsoft;
@@ -67,6 +68,8 @@ class AuthRouterServiceProvider extends PackageServiceProvider
                     return $socialite->buildProvider($class, $config->get());
                 });
             }
+
+            $event->extendSocialite('logto', Logto\Provider::class);
         });
 
         // Register views for package consumers

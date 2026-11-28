@@ -3,21 +3,15 @@
 namespace SchenkeIo\LaravelAuthRouter\LoginProviders;
 
 use Illuminate\Http\RedirectResponse;
-use Logto\Sdk\Constants\UserScope;
-use Logto\Sdk\LogtoClient;
-use Logto\Sdk\LogtoConfig;
-use SchenkeIo\LaravelAuthRouter\Auth\BaseProvider;
+use Illuminate\Support\Facades\Config;
 use SchenkeIo\LaravelAuthRouter\Auth\HandlesBackChannelLogout;
 use SchenkeIo\LaravelAuthRouter\Contracts\UseExclusiveInterface;
 use SchenkeIo\LaravelAuthRouter\Data\RouterData;
-use SchenkeIo\LaravelAuthRouter\Data\UserData;
-use SchenkeIo\LaravelAuthRouter\Enums\Error;
-use SchenkeIo\LaravelAuthRouter\Services\LogtoStorage;
 
 /**
  * Class LogtoProvider
  *
- * Handles authentication via Logto SDK.
+ * Handles authentication via Laravel Socialite and the Logto provider.
  *
  * Main Responsibilities:
  * - Login: Redirects users to Logto for authentication.
@@ -29,93 +23,72 @@ use SchenkeIo\LaravelAuthRouter\Services\LogtoStorage;
  * Route::authRouter('logto')->register();
  * ```
  */
-class LogtoProvider extends BaseProvider implements UseExclusiveInterface
+class LogtoProvider extends SocialiteProvider implements UseExclusiveInterface
 {
     use HandlesBackChannelLogout;
+
+    public function __construct(?string $name = null)
+    {
+        $config = config('services.logto');
+        if (! is_array($config)) {
+            $config = [];
+        }
+
+        $config['base_url'] = $config['base_url'] ?? $config['endpoint'] ?? null;
+        $config['client_id'] = $config['client_id'] ?? $config['app_id'] ?? null;
+        $config['client_secret'] = $config['client_secret'] ?? $config['app_secret'] ?? null;
+        Config::set('services.logto', $config);
+
+        parent::__construct($name);
+    }
 
     public function env(): array
     {
         return [
-            'endpoint' => 'LOGTO_ENDPOINT',
-            'app_id' => 'LOGTO_APP_ID',
-            'app_secret' => 'LOGTO_APP_SECRET',
+            'base_url' => 'LOGTO_BASE_URL',
+            'client_id' => 'LOGTO_CLIENT_ID',
+            'client_secret' => 'LOGTO_CLIENT_SECRET',
         ];
     }
 
-    public function isSocial(): bool
+    protected function getScopes(): array
     {
-        return true;
+        return ['openid', 'profile', 'email'];
     }
 
-    protected function getClient(): LogtoClient
+    protected function getAuthorizationParameters(): array
     {
-        $config = config('services.logto');
-
-        return app(LogtoClient::class, [
-            'config' => new LogtoConfig(
-                endpoint: $config['endpoint'] ?? '',
-                appId: $config['app_id'] ?? '',
-                appSecret: $config['app_secret'] ?? '',
-                scopes: [
-                    UserScope::email,
-                    UserScope::profile,
-                ]  // must be explicitly named to avoid scope issues
-            ),
-            'storage' => new LogtoStorage,
-        ]);
-    }
-
-    public function login(RouterData $routerData): mixed
-    {
-        $this->log($routerData, 'AuthRouter login start');
-        $client = $this->getClient();
-
         $extraParams = config('services.logto.extra_params', []);
+        if (! is_array($extraParams)) {
+            $extraParams = [];
+        }
         if ($prompt = config('services.logto.prompt')) {
             $extraParams['prompt'] = $prompt;
         }
 
-        return redirect($extraParams
-            ? $client->signIn($this->getRedirectUrl($routerData), extraParams: $extraParams)
-            : $client->signIn($this->getRedirectUrl($routerData))
-        );
+        return $extraParams;
     }
 
-    public function callback(RouterData $routerData): mixed
+    protected function usesPKCE(): bool
     {
-        $this->log($routerData, 'AuthRouter callback start');
-        $client = $this->getClient();
-        try {
-            $client->handleSignInCallback();
-            $claims = $client->getIdTokenClaims();
-
-            $userData = new UserData(
-                name: $claims->name ?? $claims->username ?? '',
-                email: $claims->email ?? '',
-                avatar: $claims->picture ?? '',
-                provider: $this->name,
-                providerId: $claims->sub,
-                isExclusive: true
-            );
-
-            return $userData->authAndRedirect($routerData);
-        } catch (\Exception $e) {
-            return Error::LocalAuth->redirect($routerData, $e->getMessage());
-        }
+        return true;
     }
 
     public function logout(RouterData $routerData): ?RedirectResponse
     {
-        $client = $this->getClient();
-        $signOutUrl = $client->signOut(url(route($routerData->routeHome)));
+        $endpoint = rtrim((string) config('services.logto.base_url', ''), '/');
+        $signOutUrl = $endpoint.'/oidc/session/end?'.http_build_query([
+            'client_id' => config('services.logto.client_id'),
+            'post_logout_redirect_uri' => route($routerData->routeHome),
+        ]);
 
         return redirect($signOutUrl);
     }
 
     public function getIssuer(): ?string
     {
-        $endpoint = config('services.logto.endpoint');
+        $endpoint = config('services.logto.base_url');
 
-        return $endpoint ? rtrim($endpoint, '/').'/oidc' : null;
+        return is_string($endpoint) && $endpoint !== '' ? rtrim($endpoint, '/').'/oidc' : null;
     }
 }

@@ -37,8 +37,7 @@ class SessionKey
      */
 
     /**
-     * Prefix for Logto session storage.
-     * Used by the Logto SDK to store authentication state, tokens, and other session-related data.
+     * Legacy prefix retained for session data created by prior Logto SDK integrations.
      */
     public const LOGTO_PREFIX = 'logto_';
 
